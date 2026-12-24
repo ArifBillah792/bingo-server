@@ -19,14 +19,23 @@ const sortOptions = {
 // strength: 2 means capital and small letters count as the same
 export const ignoreCase = { locale: "en", strength: 2 };
 
-// Categories, areas and recycling centers all need the same database work.
+// Categories, areas, recycling centers and operators need the same database work.
 // Each module calls this once with its own model and rules.
 //   label:        used in messages, like "Category not found"
 //   searchFields: which fields the search box looks in
 //   isUsed:       async (id) => true when other records need this item
-export function createCrudService({ Model, label, searchFields, isUsed }) {
+//   baseFilter:   limits every query, operators use { role: "operator" }
+//   deleteItem:   only needed when deleting is more than removing one document
+export function createCrudService({
+  Model,
+  label,
+  searchFields,
+  isUsed,
+  baseFilter = {},
+  deleteItem = (id) => Model.findByIdAndDelete(id),
+}) {
   async function list({ search, status, sort, page, limit }) {
-    const filter = {};
+    const filter = { ...baseFilter };
     if (status !== "all") filter.isActive = status === "active";
     if (search) {
       // Put \ before special characters, so "(" is searched as plain text
@@ -52,7 +61,7 @@ export function createCrudService({ Model, label, searchFields, isUsed }) {
 
   // For public pages: no login, active items only
   function listActive() {
-    return Model.find({ isActive: true })
+    return Model.find({ ...baseFilter, isActive: true })
       .select("-isActive -createdAt -updatedAt")
       .collation(ignoreCase)
       .sort(sortOptions.name);
@@ -63,7 +72,7 @@ export function createCrudService({ Model, label, searchFields, isUsed }) {
   }
 
   async function update(id, values) {
-    const item = await Model.findByIdAndUpdate(id, values, {
+    const item = await Model.findOneAndUpdate({ _id: id, ...baseFilter }, values, {
       returnDocument: "after",
       runValidators: true,
     });
@@ -72,6 +81,8 @@ export function createCrudService({ Model, label, searchFields, isUsed }) {
   }
 
   async function remove(id) {
+    const item = await Model.exists({ _id: id, ...baseFilter });
+    if (!item) throw new HttpError(404, "NOT_FOUND", `${label} not found`);
     if (await isUsed(id)) {
       throw new HttpError(
         409,
@@ -79,8 +90,7 @@ export function createCrudService({ Model, label, searchFields, isUsed }) {
         `This ${label.toLowerCase()} is already used in collection records, so it cannot be deleted. Deactivate it instead.`
       );
     }
-    const item = await Model.findByIdAndDelete(id);
-    if (!item) throw new HttpError(404, "NOT_FOUND", `${label} not found`);
+    await deleteItem(id);
   }
 
   return { list, listActive, create, update, remove };

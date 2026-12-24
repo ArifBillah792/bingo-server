@@ -3,18 +3,13 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { jwt } from "better-auth/plugins";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import mongoose from "mongoose";
-import { z } from "zod";
 import { connectDB } from "../config/db.js";
 import { User } from "../modules/user/user.model.js";
+import { phoneSchema } from "./phone.js";
 import { ROLES } from "./roles.js";
 
 // Better Auth needs an open connection, so wait for Mongoose first
 await connectDB();
-
-const phoneSchema = z
-  .string()
-  .trim()
-  .regex(/^(\+?88)?01[3-9]\d{8}$/, "Enter a valid Bangladeshi phone number");
 
 export const auth = betterAuth({
   appName: "BinGo",

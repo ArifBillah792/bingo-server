@@ -1,6 +1,7 @@
 // Creates the first admin. Run it once with: npm run seed:admin
 import mongoose from "mongoose";
 import { auth } from "../lib/auth.js";
+import { createAccount } from "../lib/create-account.js";
 
 async function seedAdmin() {
   const email = process.env.ADMIN_EMAIL;
@@ -10,7 +11,7 @@ async function seedAdmin() {
     throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 8 characters) in .env");
   }
 
-  const { internalAdapter, password: passwordTools } = await auth.$context;
+  const { internalAdapter } = await auth.$context;
 
   const existing = await internalAdapter.findUserByEmail(email);
   if (existing?.user.role === "admin") {
@@ -22,20 +23,12 @@ async function seedAdmin() {
     throw new Error("ADMIN_EMAIL already belongs to a user who is not an admin");
   }
 
-  const hashedPassword = await passwordTools.hash(password);
-  const user = await internalAdapter.createUser({
+  await createAccount({
     name: "BinGo Admin",
     email,
+    password,
     emailVerified: true,
     role: "admin",
-    isActive: true,
-  });
-  // Better Auth keeps passwords in "accounts", not in "users"
-  await internalAdapter.linkAccount({
-    userId: user.id,
-    accountId: user.id,
-    providerId: "credential",
-    password: hashedPassword,
   });
   console.log("Admin created");
 }

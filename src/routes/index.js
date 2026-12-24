@@ -6,6 +6,7 @@ import { areaController } from "../modules/area/area.controller.js";
 import { adminAreaRoutes } from "../modules/area/area.routes.js";
 import { categoryController } from "../modules/category/category.controller.js";
 import { adminCategoryRoutes } from "../modules/category/category.routes.js";
+import { adminOperatorRoutes } from "../modules/operator/operator.routes.js";
 import { adminRecyclingCenterRoutes } from "../modules/recycling-center/recycling-center.routes.js";
 import { adminUploadRoutes } from "../modules/upload/upload.routes.js";
 import userRoutes from "../modules/user/user.routes.js";
@@ -30,6 +31,7 @@ router.use("/admin", verifyToken, requireRole("admin"));
 router.use("/admin/categories", adminCategoryRoutes);
 router.use("/admin/areas", adminAreaRoutes);
 router.use("/admin/recycling-centers", adminRecyclingCenterRoutes);
+router.use("/admin/operators", adminOperatorRoutes);
 router.use("/admin/uploads", adminUploadRoutes);
 
 export default router;

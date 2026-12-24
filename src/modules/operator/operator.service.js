@@ -1,0 +1,52 @@
+import { auth } from "../../lib/auth.js";
+import { createAccount } from "../../lib/create-account.js";
+import { createCrudService } from "../../lib/crud-service.js";
+import { HttpError } from "../../lib/http-error.js";
+import { isReferenced } from "../../lib/usage.js";
+import { User } from "../user/user.model.js";
+
+const { internalAdapter } = await auth.$context;
+
+// The one place that decides if an operator can be deleted.
+// Phase 5 must save the operator in requests as "operatorId" (ObjectId).
+async function wasEverAssigned(id) {
+  return (
+    (await isReferenced("requests", "operatorId", id)) ||
+    (await isReferenced("recyclingRecords", "operatorId", id))
+  );
+}
+
+const crud = createCrudService({
+  Model: User,
+  label: "Operator",
+  searchFields: ["name", "email", "phone"],
+  isUsed: wasEverAssigned,
+  // Without this, an admin or customer could be edited or deleted here
+  baseFilter: { role: "operator" },
+  // Also removes the operator's password and login sessions
+  deleteItem: (id) => internalAdapter.deleteUser(id),
+});
+
+async function checkEmailIsFree(email, ownId) {
+  const existing = await internalAdapter.findUserByEmail(email);
+  if (existing && existing.user.id !== ownId) {
+    throw new HttpError(409, "EMAIL_TAKEN", "This email already has a BinGo account");
+  }
+}
+
+async function create(values) {
+  await checkEmailIsFree(values.email);
+  const { id } = await createAccount({ ...values, role: "operator" });
+  return User.findById(id);
+}
+
+async function update(id, values) {
+  if (values.email) await checkEmailIsFree(values.email, id);
+
+  const operator = await crud.update(id, { ...values, updatedAt: new Date() });
+  // verifyToken already blocks the API. This also ends every open login.
+  if (values.isActive === false) await internalAdapter.deleteUserSessions(id);
+  return operator;
+}
+
+export const operatorService = { ...crud, create, update };

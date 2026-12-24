@@ -10,6 +10,8 @@ const userSchema = new mongoose.Schema(
     phone: String,
     role: { type: String, enum: ROLES },
     isActive: Boolean,
+    createdAt: Date,
+    updatedAt: Date,
   },
   { collection: "users" }
 );

@@ -28,6 +28,14 @@ export const auth = betterAuth({
 
   emailAndPassword: { enabled: true },
 
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      prompt: "select_account", // always let the user choose the Google account
+    },
+  },
+
   user: {
     modelName: "users",
     additionalFields: {
@@ -43,8 +51,16 @@ export const auth = betterAuth({
     },
   },
   session: { modelName: "sessions" },
-  account: { modelName: "accounts" },
+  account: {
+    modelName: "accounts",
+    // We do not verify emails at sign-up, so an email match does not prove that
+    // both accounts belong to one person. Never join them automatically.
+    accountLinking: { disableImplicitLinking: true },
+  },
   verification: { modelName: "verifications" },
+
+  // Google login errors with no other place to go are shown on the login page
+  onAPIError: { errorURL: `${process.env.BETTER_AUTH_URL}/login` },
 
   hooks: {
     // Extra checks for the sign-up form: name and phone must be filled in
@@ -70,6 +86,7 @@ export const auth = betterAuth({
           const user = await User.findById(session.userId);
           if (user?.isActive === false) {
             throw new APIError("FORBIDDEN", {
+              code: "ACCOUNT_DEACTIVATED",
               message: "Your account has been deactivated",
             });
           }

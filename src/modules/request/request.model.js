@@ -14,7 +14,7 @@ const itemSchema = new mongoose.Schema(
     estimatedWeight: { type: Number, required: true },
     description: String,
     image: String,
-    actualWeight: Number, // Phase 6: the operator weighs the waste
+    actualWeight: Number, // the operator weighs the waste at collection
   },
   { _id: false }
 );

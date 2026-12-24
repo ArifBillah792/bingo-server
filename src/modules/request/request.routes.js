@@ -1,12 +1,18 @@
 import { Router } from "express";
 import { validate, validateId } from "../../middleware/validate.js";
-import { adminRequestController, customerRequestController } from "./request.controller.js";
+import {
+  adminRequestController,
+  customerRequestController,
+  operatorRequestController,
+} from "./request.controller.js";
 import {
   adminRequestQuerySchema,
   assignOperatorSchema,
+  collectRequestSchema,
   createRequestSchema,
   rejectRequestSchema,
   requestQuerySchema,
+  scheduleRequestSchema,
 } from "./request.validation.js";
 
 // routes/index.js mounts this under /requests, where only customers can enter
@@ -16,6 +22,15 @@ customerRequestRoutes.get("/", validate(requestQuerySchema, "query"), customerRe
 customerRequestRoutes.post("/", validate(createRequestSchema), customerRequestController.create);
 customerRequestRoutes.get("/:id", validateId, customerRequestController.getOne);
 customerRequestRoutes.patch("/:id/cancel", validateId, customerRequestController.cancel);
+
+// routes/index.js mounts this under /operator/requests, where only operators can enter
+export const operatorRequestRoutes = Router();
+
+operatorRequestRoutes.get("/", validate(requestQuerySchema, "query"), operatorRequestController.list);
+operatorRequestRoutes.get("/:id", validateId, operatorRequestController.getOne);
+operatorRequestRoutes.patch("/:id/schedule", validateId, validate(scheduleRequestSchema), operatorRequestController.schedule);
+operatorRequestRoutes.patch("/:id/collect", validateId, validate(collectRequestSchema), operatorRequestController.collect);
+operatorRequestRoutes.patch("/:id/confirm-fee", validateId, operatorRequestController.confirmFee);
 
 // routes/index.js mounts this under /admin, where only admins can enter
 export const adminRequestRoutes = Router();

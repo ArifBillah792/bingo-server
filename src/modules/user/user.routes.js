@@ -8,6 +8,12 @@ import { updateProfileSchema } from "./user.validation.js";
 const router = Router();
 
 router.get("/me", verifyToken, getMe);
-router.patch("/me", verifyToken, requireRole("customer"), validate(updateProfileSchema), updateMe);
+router.patch(
+  "/me",
+  verifyToken,
+  requireRole("customer", "operator"),
+  validate(updateProfileSchema),
+  updateMe
+);
 
 export default router;

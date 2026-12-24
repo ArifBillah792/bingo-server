@@ -5,27 +5,28 @@ import { PAYMENT_STATUSES, REQUEST_STATUSES } from "./request.status.js";
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/i, "Invalid id").toLowerCase();
 
+const weight = z
+  .number()
+  .max(10000, "Weight can be at most 10000 kg")
+  .multipleOf(0.01, "Use at most 2 decimals");
+
+const eachCategoryOnce = (items) =>
+  new Set(items.map((item) => item.categoryId)).size === items.length;
+
 // No price, fee, status or customer here. Zod removes them if someone sends them.
 export const createRequestSchema = z.object({
   items: z
     .array(
       z.object({
         categoryId: objectId,
-        estimatedWeight: z
-          .number()
-          .positive("Weight must be above 0")
-          .max(10000, "Weight can be at most 10000 kg")
-          .multipleOf(0.01, "Use at most 2 decimals"),
+        estimatedWeight: weight.positive("Weight must be above 0"),
         description: z.string().trim().max(300).optional(),
         image: imageUrlSchema.optional(),
       })
     )
     .min(1, "Choose at least one category")
     .max(50)
-    .refine(
-      (items) => new Set(items.map((item) => item.categoryId)).size === items.length,
-      "Choose each category only once"
-    ),
+    .refine(eachCategoryOnce, "Choose each category only once"),
   pickup: z
     .object({
       address: z.string().trim().min(10).max(200),
@@ -38,6 +39,33 @@ export const createRequestSchema = z.object({
       path: ["preferredDate"],
       message: "This pickup time has already passed. Choose a later one.",
     }),
+});
+
+export const scheduleRequestSchema = z
+  .object({ date: z.iso.date("Choose a pickup date"), slot: z.enum(PICKUP_SLOTS) })
+  .refine((schedule) => !isSlotOver(schedule.date, schedule.slot), {
+    path: ["date"],
+    message: "This pickup time has already passed. Choose a later one.",
+  });
+
+// Only weights, a photo and notes. Zod removes any price or fee that is sent.
+export const collectRequestSchema = z.object({
+  weights: z
+    .array(
+      z.object({
+        categoryId: objectId,
+        // 0 is allowed: the customer may not have had this waste after all
+        actualWeight: weight.nonnegative("Weight cannot be negative"),
+      })
+    )
+    .max(50)
+    .refine(eachCategoryOnce, "Send each category only once")
+    .refine(
+      (weights) => weights.some((item) => item.actualWeight > 0),
+      "The total weight must be above 0"
+    ),
+  proofImage: imageUrlSchema.optional(),
+  notes: z.string().trim().max(500).optional(),
 });
 
 // Query string of the request lists

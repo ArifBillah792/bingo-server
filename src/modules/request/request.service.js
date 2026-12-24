@@ -7,10 +7,12 @@ import { Area } from "../area/area.model.js";
 import { Category } from "../category/category.model.js";
 import { User } from "../user/user.model.js";
 import { Request } from "./request.model.js";
+import { notify } from "./request.notify.js";
 import { ALLOWED_FROM, REASSIGN_FROM } from "./request.status.js";
 
 // "owner" limits every query to the requests a user may reach:
-//   customer: { customerId: user._id }     admin: {} (all requests)
+//   customer: { customerId: user._id }     operator: { operatorId: user._id }
+//   admin: {} (all requests)
 
 const sortOptions = {
   newest: { createdAt: -1, _id: -1 },
@@ -72,7 +74,9 @@ async function create(user, { items, pickup }) {
   // The unique index refuses a number that already exists. Then try another one.
   for (let attempt = 1; ; attempt++) {
     try {
-      return await Request.create({ ...values, requestNumber: createRequestNumber() });
+      const request = await Request.create({ ...values, requestNumber: createRequestNumber() });
+      await notify("REQUESTED", request, "customer");
+      return request;
     } catch (error) {
       if (error.code !== 11000 || attempt === 5) throw error;
     }
@@ -128,13 +132,17 @@ async function updateIfStatus(owner, id, allowedStatuses, changes) {
   );
 }
 
-// The one place where a request gets a new status. It also adds a line to the history.
-function changeStatus(owner, id, newStatus, by, { $set, ...otherChanges } = {}) {
-  return updateIfStatus(owner, id, ALLOWED_FROM[newStatus], {
+// The one place where a request gets a new status. It also adds a line to the history
+// and sends the notifications.
+async function changeStatus(owner, id, newStatus, by, { $set, ...otherChanges } = {}) {
+  const request = await updateIfStatus(owner, id, ALLOWED_FROM[newStatus], {
     ...otherChanges,
     $set: { ...$set, status: newStatus },
     $push: { statusHistory: { status: newStatus, by, at: new Date() } },
   });
+  // Wait for it, because Vercel may stop the function as soon as the response is sent
+  await notify(newStatus, request, by);
+  return request;
 }
 
 function cancel(owner, id, by) {
@@ -166,7 +174,55 @@ async function approve(id, operatorId) {
 // Status and confirmed schedule stay the same. Only the operator changes.
 async function reassign(id, operatorId) {
   await checkOperatorIsActive(operatorId);
-  return updateIfStatus({}, id, REASSIGN_FROM, assignTo(operatorId));
+  const request = await updateIfStatus({}, id, REASSIGN_FROM, assignTo(operatorId));
+  await notify("REASSIGNED", request, "admin");
+  return request;
 }
 
-export const requestService = { create, list, getOne, cancel, approve, reassign, reject };
+function schedule(owner, id, { date, slot }) {
+  return changeStatus(owner, id, "SCHEDULED", "operator", { $set: { schedule: { date, slot } } });
+}
+
+// The operator sends only weights. The fee uses the prices saved in the request.
+async function collect(owner, id, { weights, ...collection }) {
+  const request = await getOne(owner, id);
+  const weightById = new Map(weights.map((item) => [item.categoryId, item.actualWeight]));
+
+  const isComplete =
+    weights.length === request.items.length &&
+    request.items.every((item) => weightById.has(item.categoryId.toString()));
+  if (!isComplete) {
+    throw new HttpError(400, "WEIGHTS_INCOMPLETE", "Enter the weight of every category in the request");
+  }
+
+  const items = request.items.map((item) => ({
+    ...item.toObject(),
+    actualWeight: weightById.get(item.categoryId.toString()),
+  }));
+
+  return changeStatus(owner, id, "COLLECTED", "operator", {
+    $set: {
+      items,
+      finalFee: calculateFee(items, "actualWeight"),
+      collection: { ...collection, date: new Date() },
+    },
+  });
+}
+
+// The fee was calculated and saved in collect(). Here the operator only agrees to it.
+function confirmFee(owner, id) {
+  return changeStatus(owner, id, "AWAITING_PAYMENT", "operator");
+}
+
+export const requestService = {
+  create,
+  list,
+  getOne,
+  cancel,
+  approve,
+  reassign,
+  reject,
+  schedule,
+  collect,
+  confirmFee,
+};

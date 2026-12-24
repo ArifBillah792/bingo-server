@@ -1,0 +1,92 @@
+import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { jwt } from "better-auth/plugins";
+import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import mongoose from "mongoose";
+import { z } from "zod";
+import { connectDB } from "../config/db.js";
+import { User } from "../modules/user/user.model.js";
+import { ROLES } from "./roles.js";
+
+// Better Auth needs an open connection, so wait for Mongoose first
+await connectDB();
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^(\+?88)?01[3-9]\d{8}$/, "Enter a valid Bangladeshi phone number");
+
+export const auth = betterAuth({
+  appName: "BinGo",
+  baseURL: process.env.BETTER_AUTH_URL,
+  secret: process.env.BETTER_AUTH_SECRET,
+
+  // Same connection as Mongoose. Passing the client turns on transactions.
+  database: mongodbAdapter(mongoose.connection.db, {
+    client: mongoose.connection.getClient(),
+  }),
+
+  emailAndPassword: { enabled: true },
+
+  user: {
+    modelName: "users",
+    additionalFields: {
+      // input: false means the browser can never set this field
+      role: { type: ROLES, defaultValue: "customer", input: false },
+      isActive: { type: "boolean", defaultValue: true, input: false },
+      // Not required here, because Google users will have no phone at first
+      phone: {
+        type: "string",
+        required: false,
+        validator: { input: phoneSchema },
+      },
+    },
+  },
+  session: { modelName: "sessions" },
+  account: { modelName: "accounts" },
+  verification: { modelName: "verifications" },
+
+  hooks: {
+    // Extra checks for the sign-up form: name and phone must be filled in
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/sign-up/email") return;
+
+      if (!ctx.body?.name?.trim()) {
+        throw new APIError("BAD_REQUEST", { message: "Full name is required" });
+      }
+      if (!ctx.body?.phone) {
+        throw new APIError("BAD_REQUEST", {
+          message: "Phone number is required",
+        });
+      }
+    }),
+  },
+
+  databaseHooks: {
+    session: {
+      create: {
+        // Every login creates a session, so this blocks deactivated users
+        before: async (session) => {
+          const user = await User.findById(session.userId);
+          if (user?.isActive === false) {
+            throw new APIError("FORBIDDEN", {
+              message: "Your account has been deactivated",
+            });
+          }
+        },
+      },
+    },
+  },
+
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: process.env.BETTER_AUTH_URL,
+        audience: process.env.BETTER_AUTH_URL,
+        expirationTime: "15m",
+        // Keep only the id. Role and status are always read from MongoDB.
+        definePayload: ({ user }) => ({ id: user.id }),
+      },
+    }),
+  ],
+});

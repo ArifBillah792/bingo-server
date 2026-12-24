@@ -1,0 +1,17 @@
+import mongoose from "mongoose";
+import { ROLES } from "../../lib/roles.js";
+
+// Better Auth creates and owns the "users" collection.
+// This model lets our own code read and update the same documents.
+const userSchema = new mongoose.Schema(
+  {
+    name: String,
+    email: String,
+    phone: String,
+    role: { type: String, enum: ROLES },
+    isActive: Boolean,
+  },
+  { collection: "users" }
+);
+
+export const User = mongoose.model("User", userSchema);

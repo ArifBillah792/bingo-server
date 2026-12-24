@@ -1,0 +1,61 @@
+import { z } from "zod";
+import { imageUrlSchema } from "../../lib/image-url.js";
+import { isSlotOver, PICKUP_SLOTS } from "../../lib/pickup-slots.js";
+import { PAYMENT_STATUSES, REQUEST_STATUSES } from "./request.status.js";
+
+const objectId = z.string().regex(/^[0-9a-f]{24}$/i, "Invalid id").toLowerCase();
+
+// No price, fee, status or customer here. Zod removes them if someone sends them.
+export const createRequestSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        categoryId: objectId,
+        estimatedWeight: z
+          .number()
+          .positive("Weight must be above 0")
+          .max(10000, "Weight can be at most 10000 kg")
+          .multipleOf(0.01, "Use at most 2 decimals"),
+        description: z.string().trim().max(300).optional(),
+        image: imageUrlSchema.optional(),
+      })
+    )
+    .min(1, "Choose at least one category")
+    .max(50)
+    .refine(
+      (items) => new Set(items.map((item) => item.categoryId)).size === items.length,
+      "Choose each category only once"
+    ),
+  pickup: z
+    .object({
+      address: z.string().trim().min(10).max(200),
+      areaId: objectId,
+      preferredDate: z.iso.date("Choose a pickup date"),
+      preferredSlot: z.enum(PICKUP_SLOTS),
+      instructions: z.string().trim().max(500).optional(),
+    })
+    .refine((pickup) => !isSlotOver(pickup.preferredDate, pickup.preferredSlot), {
+      path: ["preferredDate"],
+      message: "This pickup time has already passed. Choose a later one.",
+    }),
+});
+
+// Query string of the request lists
+export const requestQuerySchema = z.object({
+  search: z.string().trim().max(100).default(""),
+  status: z.enum(["all", ...REQUEST_STATUSES]).default("all"),
+  sort: z.enum(["newest", "oldest"]).default("newest"),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+});
+
+export const adminRequestQuerySchema = requestQuerySchema.extend({
+  paymentStatus: z.enum(["all", ...PAYMENT_STATUSES]).default("all"),
+  operatorId: objectId.optional(),
+});
+
+export const assignOperatorSchema = z.object({ operatorId: objectId });
+
+export const rejectRequestSchema = z.object({
+  reason: z.string().trim().min(5, "Write at least 5 characters").max(500),
+});

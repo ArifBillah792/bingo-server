@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { ignoreCase } from "../../lib/crud-service.js";
+import { ignoreCase } from "../../lib/find-page.js";
 
 const recyclingCenterSchema = new mongoose.Schema(
   {

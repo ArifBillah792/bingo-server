@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
     name: String,
     email: String,
     phone: String,
+    image: String,
     role: { type: String, enum: ROLES },
     isActive: Boolean,
     createdAt: Date,

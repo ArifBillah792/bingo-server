@@ -8,7 +8,8 @@ import { categoryController } from "../modules/category/category.controller.js";
 import { adminCategoryRoutes } from "../modules/category/category.routes.js";
 import { adminOperatorRoutes } from "../modules/operator/operator.routes.js";
 import { adminRecyclingCenterRoutes } from "../modules/recycling-center/recycling-center.routes.js";
-import { adminUploadRoutes } from "../modules/upload/upload.routes.js";
+import { adminRequestRoutes, customerRequestRoutes } from "../modules/request/request.routes.js";
+import { uploadRoutes } from "../modules/upload/upload.routes.js";
 import userRoutes from "../modules/user/user.routes.js";
 
 const router = Router();
@@ -26,12 +27,15 @@ router.use(userRoutes);
 router.get("/categories", categoryController.listActive);
 router.get("/areas", areaController.listActive);
 
+router.use("/uploads", verifyToken, uploadRoutes);
+router.use("/requests", verifyToken, requireRole("customer"), customerRequestRoutes);
+
 // Every URL that starts with /admin needs an admin token
 router.use("/admin", verifyToken, requireRole("admin"));
 router.use("/admin/categories", adminCategoryRoutes);
 router.use("/admin/areas", adminAreaRoutes);
 router.use("/admin/recycling-centers", adminRecyclingCenterRoutes);
 router.use("/admin/operators", adminOperatorRoutes);
-router.use("/admin/uploads", adminUploadRoutes);
+router.use("/admin/requests", adminRequestRoutes);
 
 export default router;

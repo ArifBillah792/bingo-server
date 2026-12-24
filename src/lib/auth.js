@@ -23,6 +23,9 @@ export const auth = betterAuth({
 
   emailAndPassword: { enabled: true },
 
+  // Profiles change only through PATCH /api/v1/me, which checks every field
+  disabledPaths: ["/update-user"],
+
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID,

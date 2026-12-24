@@ -8,10 +8,10 @@ import { User } from "../user/user.model.js";
 const { internalAdapter } = await auth.$context;
 
 // The one place that decides if an operator can be deleted.
-// Phase 5 must save the operator in requests as "operatorId" (ObjectId).
+// assignedOperatorIds also has operators who were replaced later.
 async function wasEverAssigned(id) {
   return (
-    (await isReferenced("requests", "operatorId", id)) ||
+    (await isReferenced("requests", "assignedOperatorIds", id)) ||
     (await isReferenced("recyclingRecords", "operatorId", id))
   );
 }

@@ -2,7 +2,7 @@ import { Notification } from "../notification/notification.model.js";
 import { User } from "../user/user.model.js";
 
 // Who gets which message for each event: [title, message]. "by" is who did the action.
-// PAID and COMPLETED start working when Phase 7 and 8 call changeStatus.
+// COMPLETED starts working when Phase 8 calls changeStatus.
 function getMessages(event, request, by) {
   const number = request.requestNumber;
 
@@ -40,6 +40,8 @@ function getMessages(event, request, by) {
         customer: ["Payment completed", `We received your payment for ${number}.`],
         operator: ["Request paid", `${number} is paid. You can record the recycling now.`],
       };
+    case "PAYMENT_REVIEW":
+      return { admins: ["Payment needs a check", `A payment for ${number} needs your review. Open it to see why.`] };
     case "COMPLETED":
       return { customer: ["Recycling completed", `${number} is finished. See the recycling summary.`] };
   }

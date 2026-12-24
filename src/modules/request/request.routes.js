@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { validate, validateId } from "../../middleware/validate.js";
+import { paymentController } from "../payment/payment.controller.js";
 import {
   adminRequestController,
   customerRequestController,
@@ -37,6 +38,7 @@ export const adminRequestRoutes = Router();
 
 adminRequestRoutes.get("/", validate(adminRequestQuerySchema, "query"), adminRequestController.list);
 adminRequestRoutes.get("/:id", validateId, adminRequestController.getOne);
+adminRequestRoutes.get("/:id/payments", validateId, paymentController.listByRequest);
 adminRequestRoutes.patch("/:id/approve", validateId, validate(assignOperatorSchema), adminRequestController.approve);
 adminRequestRoutes.patch("/:id/reassign", validateId, validate(assignOperatorSchema), adminRequestController.reassign);
 adminRequestRoutes.patch("/:id/reject", validateId, validate(rejectRequestSchema), adminRequestController.reject);

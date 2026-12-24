@@ -3,6 +3,7 @@ import { getDhakaNow } from "../../lib/dhaka-time.js";
 import { calculateFee } from "../../lib/fee.js";
 import { findPage, searchIn } from "../../lib/find-page.js";
 import { HttpError } from "../../lib/http-error.js";
+import { checkMinimumFee } from "../../lib/payment-limits.js";
 import { Area } from "../area/area.model.js";
 import { Category } from "../category/category.model.js";
 import { User } from "../user/user.model.js";
@@ -61,13 +62,15 @@ async function create(user, { items, pickup }) {
     );
   }
   const savedItems = await buildItems(items);
+  const estimatedFee = calculateFee(savedItems, "estimatedWeight");
+  checkMinimumFee(estimatedFee, "The estimated fee", "Add more waste and try again.");
 
   const values = {
     customerId: user._id,
     customer: { name: user.name, email: user.email, phone: user.phone },
     items: savedItems,
     pickup: { ...pickup, areaName: `${area.name}, ${area.city}` },
-    estimatedFee: calculateFee(savedItems, "estimatedWeight"),
+    estimatedFee,
     statusHistory: [{ status: "REQUESTED", by: "customer", at: new Date() }],
   };
 
@@ -200,10 +203,17 @@ async function collect(owner, id, { weights, ...collection }) {
     actualWeight: weightById.get(item.categoryId.toString()),
   }));
 
+  const finalFee = calculateFee(items, "actualWeight");
+  checkMinimumFee(
+    finalFee,
+    "The final fee",
+    "Nothing was saved. Check the weights. If they are right, ask an admin to cancel the request."
+  );
+
   return changeStatus(owner, id, "COLLECTED", "operator", {
     $set: {
       items,
-      finalFee: calculateFee(items, "actualWeight"),
+      finalFee,
       collection: { ...collection, date: new Date() },
     },
   });
@@ -212,6 +222,23 @@ async function collect(owner, id, { weights, ...collection }) {
 // The fee was calculated and saved in collect(). Here the operator only agrees to it.
 function confirmFee(owner, id) {
   return changeStatus(owner, id, "AWAITING_PAYMENT", "operator");
+}
+
+// Only payment.service.js calls the next two functions. No URL leads to them directly.
+
+// Called after the gateway has confirmed the money. The second call changes nothing.
+async function markPaid(id) {
+  try {
+    await changeStatus({}, id, "PAID", "system", { $set: { paymentStatus: "PAID" } });
+  } catch (error) {
+    // The request is already PAID (or COMPLETED), so there is nothing left to do
+    if (error.code !== "INVALID_STATUS") throw error;
+  }
+}
+
+// PENDING or FAILED. The status check means that it can never overwrite PAID.
+async function setPaymentStatus(id, paymentStatus) {
+  await Request.updateOne({ _id: id, status: "AWAITING_PAYMENT" }, { paymentStatus });
 }
 
 export const requestService = {
@@ -225,4 +252,6 @@ export const requestService = {
   schedule,
   collect,
   confirmFee,
+  markPaid,
+  setPaymentStatus,
 };

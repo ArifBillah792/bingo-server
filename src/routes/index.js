@@ -9,6 +9,7 @@ import { adminCategoryRoutes } from "../modules/category/category.routes.js";
 import { notificationRoutes } from "../modules/notification/notification.routes.js";
 import { adminOperatorRoutes } from "../modules/operator/operator.routes.js";
 import { adminRecyclingCenterRoutes } from "../modules/recycling-center/recycling-center.routes.js";
+import { customerPaymentRoutes, paymentCallbackRoutes } from "../modules/payment/payment.routes.js";
 import {
   adminRequestRoutes,
   customerRequestRoutes,
@@ -35,6 +36,9 @@ router.get("/areas", areaController.listActive);
 router.use("/uploads", verifyToken, uploadRoutes);
 router.use("/notifications", verifyToken, notificationRoutes);
 router.use("/requests", verifyToken, requireRole("customer"), customerRequestRoutes);
+// The callbacks come first, because the gateway has no token
+router.use("/payments", paymentCallbackRoutes);
+router.use("/payments", verifyToken, requireRole("customer"), customerPaymentRoutes);
 router.use("/operator/requests", verifyToken, requireRole("operator"), operatorRequestRoutes);
 
 // Every URL that starts with /admin needs an admin token

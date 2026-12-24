@@ -2,6 +2,7 @@ import express from "express";
 import { toNodeHandler } from "better-auth/node";
 import { connectDB } from "./config/db.js";
 import { auth } from "./lib/auth.js";
+import { errorHandler } from "./middleware/error-handler.js";
 import router from "./routes/index.js";
 
 await connectDB();
@@ -17,5 +18,7 @@ app.use("/api/v1", router);
 app.get("/", (req, res) => {
   res.send("BinGo server is running");
 });
+
+app.use(errorHandler);
 
 export default app;

@@ -1,5 +1,13 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { requireRole } from "../middleware/require-role.js";
+import { verifyToken } from "../middleware/verify-token.js";
+import { areaController } from "../modules/area/area.controller.js";
+import { adminAreaRoutes } from "../modules/area/area.routes.js";
+import { categoryController } from "../modules/category/category.controller.js";
+import { adminCategoryRoutes } from "../modules/category/category.routes.js";
+import { adminRecyclingCenterRoutes } from "../modules/recycling-center/recycling-center.routes.js";
+import { adminUploadRoutes } from "../modules/upload/upload.routes.js";
 import userRoutes from "../modules/user/user.routes.js";
 
 const router = Router();
@@ -12,5 +20,16 @@ router.get("/health", (req, res) => {
 });
 
 router.use(userRoutes);
+
+// Public: active items only, no login
+router.get("/categories", categoryController.listActive);
+router.get("/areas", areaController.listActive);
+
+// Every URL that starts with /admin needs an admin token
+router.use("/admin", verifyToken, requireRole("admin"));
+router.use("/admin/categories", adminCategoryRoutes);
+router.use("/admin/areas", adminAreaRoutes);
+router.use("/admin/recycling-centers", adminRecyclingCenterRoutes);
+router.use("/admin/uploads", adminUploadRoutes);
 
 export default router;

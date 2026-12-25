@@ -9,6 +9,10 @@ await connectDB();
 
 const app = express();
 
+// On Vercel a proxy stands in front of this server. This makes req.ip the address
+// that the proxy saw, and not the address of the proxy itself.
+app.set("trust proxy", 1);
+
 // Better Auth reads the raw request body, so it must come before express.json()
 app.all("/api/auth/{*any}", toNodeHandler(auth));
 

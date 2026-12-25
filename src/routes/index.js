@@ -4,6 +4,7 @@ import { requireRole } from "../middleware/require-role.js";
 import { verifyToken } from "../middleware/verify-token.js";
 import { areaController } from "../modules/area/area.controller.js";
 import { adminAreaRoutes } from "../modules/area/area.routes.js";
+import { assistantRoutes } from "../modules/assistant/assistant.routes.js";
 import { categoryController } from "../modules/category/category.controller.js";
 import { adminCategoryRoutes } from "../modules/category/category.routes.js";
 import { dashboardController } from "../modules/dashboard/dashboard.controller.js";
@@ -31,9 +32,10 @@ router.get("/health", (req, res) => {
 
 router.use(userRoutes);
 
-// Public: active items only, no login
+// Public, no login. The lists have active items only.
 router.get("/categories", categoryController.listActive);
 router.get("/areas", areaController.listActive);
+router.use("/assistant", assistantRoutes);
 
 router.use("/uploads", verifyToken, uploadRoutes);
 router.use("/notifications", verifyToken, notificationRoutes);

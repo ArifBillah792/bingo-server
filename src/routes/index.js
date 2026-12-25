@@ -6,6 +6,7 @@ import { areaController } from "../modules/area/area.controller.js";
 import { adminAreaRoutes } from "../modules/area/area.routes.js";
 import { categoryController } from "../modules/category/category.controller.js";
 import { adminCategoryRoutes } from "../modules/category/category.routes.js";
+import { dashboardController } from "../modules/dashboard/dashboard.controller.js";
 import { notificationRoutes } from "../modules/notification/notification.routes.js";
 import { adminOperatorRoutes } from "../modules/operator/operator.routes.js";
 import { operatorRecyclingRoutes } from "../modules/recycling/recycling.routes.js";
@@ -36,15 +37,18 @@ router.get("/areas", areaController.listActive);
 
 router.use("/uploads", verifyToken, uploadRoutes);
 router.use("/notifications", verifyToken, notificationRoutes);
+router.get("/dashboard", verifyToken, requireRole("customer"), dashboardController.customer);
 router.use("/requests", verifyToken, requireRole("customer"), customerRequestRoutes);
 // The callbacks come first, because the gateway has no token
 router.use("/payments", paymentCallbackRoutes);
 router.use("/payments", verifyToken, requireRole("customer"), customerPaymentRoutes);
+router.get("/operator/dashboard", verifyToken, requireRole("operator"), dashboardController.operator);
 router.use("/operator/requests", verifyToken, requireRole("operator"), operatorRequestRoutes);
 router.use("/operator/recycling", verifyToken, requireRole("operator"), operatorRecyclingRoutes);
 
 // Every URL that starts with /admin needs an admin token
 router.use("/admin", verifyToken, requireRole("admin"));
+router.get("/admin/dashboard", dashboardController.admin);
 router.use("/admin/categories", adminCategoryRoutes);
 router.use("/admin/areas", adminAreaRoutes);
 router.use("/admin/recycling-centers", adminRecyclingCenterRoutes);

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { listQuerySchema } from "../../lib/crud-service.js";
 import { validate, validateId } from "../../middleware/validate.js";
+import { dashboardController } from "../dashboard/dashboard.controller.js";
 import { operatorController } from "./operator.controller.js";
 import { createOperatorSchema, setPasswordSchema, updateOperatorSchema } from "./operator.validation.js";
 
@@ -11,4 +12,5 @@ adminOperatorRoutes.get("/", validate(listQuerySchema, "query"), operatorControl
 adminOperatorRoutes.post("/", validate(createOperatorSchema), operatorController.create);
 adminOperatorRoutes.patch("/:id", validateId, validate(updateOperatorSchema), operatorController.update);
 adminOperatorRoutes.patch("/:id/password", validateId, validate(setPasswordSchema), operatorController.setPassword);
+adminOperatorRoutes.get("/:id/statistics", validateId, dashboardController.operatorStatistics);
 adminOperatorRoutes.delete("/:id", validateId, operatorController.remove);

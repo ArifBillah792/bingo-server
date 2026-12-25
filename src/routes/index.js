@@ -8,6 +8,7 @@ import { categoryController } from "../modules/category/category.controller.js";
 import { adminCategoryRoutes } from "../modules/category/category.routes.js";
 import { notificationRoutes } from "../modules/notification/notification.routes.js";
 import { adminOperatorRoutes } from "../modules/operator/operator.routes.js";
+import { operatorRecyclingRoutes } from "../modules/recycling/recycling.routes.js";
 import { adminRecyclingCenterRoutes } from "../modules/recycling-center/recycling-center.routes.js";
 import { customerPaymentRoutes, paymentCallbackRoutes } from "../modules/payment/payment.routes.js";
 import {
@@ -40,6 +41,7 @@ router.use("/requests", verifyToken, requireRole("customer"), customerRequestRou
 router.use("/payments", paymentCallbackRoutes);
 router.use("/payments", verifyToken, requireRole("customer"), customerPaymentRoutes);
 router.use("/operator/requests", verifyToken, requireRole("operator"), operatorRequestRoutes);
+router.use("/operator/recycling", verifyToken, requireRole("operator"), operatorRecyclingRoutes);
 
 // Every URL that starts with /admin needs an admin token
 router.use("/admin", verifyToken, requireRole("admin"));

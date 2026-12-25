@@ -78,6 +78,13 @@ requestSchema.virtual("operator", {
   justOne: true,
 });
 
+// The same for .populate("recyclingRecords"): all records whose requestId is this request
+requestSchema.virtual("recyclingRecords", {
+  ref: "RecyclingRecord",
+  localField: "_id",
+  foreignField: "requestId",
+});
+
 requestSchema.index({ customerId: 1, createdAt: -1 });
 requestSchema.index({ operatorId: 1, createdAt: -1 });
 

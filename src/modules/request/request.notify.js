@@ -2,7 +2,6 @@ import { Notification } from "../notification/notification.model.js";
 import { User } from "../user/user.model.js";
 
 // Who gets which message for each event: [title, message]. "by" is who did the action.
-// COMPLETED starts working when Phase 8 calls changeStatus.
 function getMessages(event, request, by) {
   const number = request.requestNumber;
 

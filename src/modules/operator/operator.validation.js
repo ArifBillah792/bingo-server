@@ -8,9 +8,11 @@ const operatorFields = z.object({
   isActive: z.boolean(),
 });
 
-export const createOperatorSchema = operatorFields.extend({
-  password: z.string().min(8).max(128),
-});
+const password = z.string().min(8, "Use at least 8 characters").max(128);
+
+export const createOperatorSchema = operatorFields.extend({ password });
+
+export const setPasswordSchema = z.object({ password });
 
 // No password and no role here. Zod removes them if someone sends them.
 export const updateOperatorSchema = operatorFields.partial();

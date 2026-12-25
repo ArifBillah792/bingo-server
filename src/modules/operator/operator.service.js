@@ -5,7 +5,7 @@ import { HttpError } from "../../lib/http-error.js";
 import { isReferenced } from "../../lib/usage.js";
 import { User } from "../user/user.model.js";
 
-const { internalAdapter } = await auth.$context;
+const { internalAdapter, password: passwordTools } = await auth.$context;
 
 // The one place that decides if an operator can be deleted.
 // assignedOperatorIds also has operators who were replaced later.
@@ -49,4 +49,19 @@ async function update(id, values) {
   return operator;
 }
 
-export const operatorService = { ...crud, create, update };
+// Gives an operator a new temporary password. Nobody can read the old one, because
+// only its hash is saved, and here the hash is replaced.
+async function setPassword(id, password) {
+  const operator = await User.exists({ _id: id, role: "operator" });
+  if (!operator) throw new HttpError(404, "NOT_FOUND", "Operator not found");
+
+  await internalAdapter.updatePassword(id, await passwordTools.hash(password));
+
+  // End every open login. First the sessions, so no new JWT can be made from them.
+  // Then the date, which stops the JWTs that were already made.
+  await internalAdapter.deleteUserSessions(id);
+  const now = new Date();
+  await User.updateOne({ _id: id }, { tokensValidAfter: now, updatedAt: now });
+}
+
+export const operatorService = { ...crud, create, update, setPassword };

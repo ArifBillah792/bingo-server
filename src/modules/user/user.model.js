@@ -11,6 +11,8 @@ const userSchema = new mongoose.Schema(
     image: String,
     role: { type: String, enum: ROLES },
     isActive: Boolean,
+    // Set when an admin gives a new password. Older login tokens stop working.
+    tokensValidAfter: Date,
     createdAt: Date,
     updatedAt: Date,
   },

@@ -20,6 +20,11 @@ export async function verifyToken(req, res, next) {
   if (!user) {
     return sendError(res, 401, "INVALID_TOKEN", "User no longer exists");
   }
+  // A new password also ends the tokens made before it. iat is the time in seconds
+  // when the token was made.
+  if (user.tokensValidAfter && payload.iat * 1000 <= user.tokensValidAfter.getTime()) {
+    return sendError(res, 401, "INVALID_TOKEN", "Please log in again");
+  }
   if (!user.isActive) {
     return sendError(res, 403, "ACCOUNT_DEACTIVATED", "Your account has been deactivated");
   }

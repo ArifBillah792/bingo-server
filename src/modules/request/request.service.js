@@ -6,6 +6,7 @@ import { HttpError } from "../../lib/http-error.js";
 import { checkMinimumFee } from "../../lib/payment-limits.js";
 import { Area } from "../area/area.model.js";
 import { Category } from "../category/category.model.js";
+import "../recycling/recycling.model.js"; // populate("recyclingRecords") needs this model
 import { User } from "../user/user.model.js";
 import { Request } from "./request.model.js";
 import { notify } from "./request.notify.js";
@@ -102,9 +103,12 @@ function list(owner, searchFields, query) {
   });
 }
 
-// Adds the operator's name and phone, and hides the internal operator list
+// Adds the operator's name and phone and the recycling records, and hides the internal operator list
 const withDetails = (query) =>
-  query.select("-assignedOperatorIds").populate("operator", "name phone");
+  query
+    .select("-assignedOperatorIds")
+    .populate("operator", "name phone")
+    .populate("recyclingRecords", "-operatorId");
 
 // Somebody else's request gives the same answer as a request that does not exist
 const notFound = () => new HttpError(404, "NOT_FOUND", "Request not found");
@@ -224,6 +228,11 @@ function confirmFee(owner, id) {
   return changeStatus(owner, id, "AWAITING_PAYMENT", "operator");
 }
 
+// Only recycling.service.js calls this, after it has checked that every category is processed
+function complete(owner, id) {
+  return changeStatus(owner, id, "COMPLETED", "operator");
+}
+
 // Only payment.service.js calls the next two functions. No URL leads to them directly.
 
 // Called after the gateway has confirmed the money. The second call changes nothing.
@@ -252,6 +261,7 @@ export const requestService = {
   schedule,
   collect,
   confirmFee,
+  complete,
   markPaid,
   setPaymentStatus,
 };

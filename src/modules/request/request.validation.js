@@ -3,9 +3,9 @@ import { imageUrlSchema } from "../../lib/image-url.js";
 import { isSlotOver, PICKUP_SLOTS } from "../../lib/pickup-slots.js";
 import { PAYMENT_STATUSES, REQUEST_STATUSES } from "./request.status.js";
 
-const objectId = z.string().regex(/^[0-9a-f]{24}$/i, "Invalid id").toLowerCase();
+export const objectId = z.string().regex(/^[0-9a-f]{24}$/i, "Invalid id").toLowerCase();
 
-const weight = z
+export const weight = z
   .number()
   .max(10000, "Weight can be at most 10000 kg")
   .multipleOf(0.01, "Use at most 2 decimals");

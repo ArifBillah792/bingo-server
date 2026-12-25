@@ -78,7 +78,8 @@ export const requestQuerySchema = z.object({
 });
 
 export const adminRequestQuerySchema = requestQuerySchema.extend({
-  paymentStatus: z.enum(["all", ...PAYMENT_STATUSES]).default("all"),
+  // REVIEW is not a payment status of a request. It finds requests with a payment under review.
+  paymentStatus: z.enum(["all", ...PAYMENT_STATUSES, "REVIEW"]).default("all"),
   operatorId: objectId.optional(),
 });
 

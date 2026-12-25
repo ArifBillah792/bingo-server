@@ -2,6 +2,7 @@ import { getLastMonths } from "../../lib/dhaka-time.js";
 import { HttpError } from "../../lib/http-error.js";
 import { requestService } from "../request/request.service.js";
 import { User } from "../user/user.model.js";
+import { countPaymentsInReview, getCustomerNext, getOperatorNext } from "./dashboard.next.js";
 import * as queries from "./dashboard.queries.js";
 
 const MONTHS_IN_CHARTS = 6;
@@ -13,14 +14,16 @@ const countAll = (statusCounts) =>
 
 async function getCustomer(customerId) {
   const owner = { customerId };
-  const [statusCounts, collectedWeight, paidAmount, recent] = await Promise.all([
+  const [statusCounts, collectedWeight, paidAmount, recent, next] = await Promise.all([
     queries.countByStatus(owner),
     queries.sumCollectedWeight(owner),
     queries.sumPayments(owner),
     requestService.list(owner, [], { status: "all", sort: "newest", page: 1, limit: 5 }),
+    getCustomerNext(customerId),
   ]);
 
   return {
+    next,
     cards: {
       totalRequests: countAll(statusCounts),
       pendingRequests: statusCounts.REQUESTED,
@@ -45,13 +48,14 @@ const getOperatorCards = (statusCounts) => ({
 
 async function getOperator(operatorId) {
   const owner = { operatorId };
-  const [statusCounts, collectedWeight, byMonth, byCategory] = await Promise.all([
+  const [statusCounts, collectedWeight, byMonth, byCategory, next] = await Promise.all([
     queries.countByStatus(owner),
     queries.sumCollectedWeight(owner),
     queries.collectionsByMonth(owner, getLastMonths(MONTHS_IN_CHARTS)),
     queries.collectedByCategory(owner),
+    getOperatorNext(operatorId),
   ]);
-  return { cards: getOperatorCards(statusCounts), collectedWeight, byMonth, byCategory };
+  return { next, cards: getOperatorCards(statusCounts), collectedWeight, byMonth, byCategory };
 }
 
 // For the operator details that an admin opens
@@ -88,6 +92,7 @@ async function getAdmin() {
     byArea,
     recyclingByCategory,
     recyclingByCenter,
+    paymentsInReview,
   ] = await Promise.all([
     queries.countUsersByRole(),
     queries.countByStatus({}),
@@ -101,9 +106,11 @@ async function getAdmin() {
     queries.collectedByArea(),
     queries.recyclingByCategory(),
     queries.recyclingByCenter(),
+    countPaymentsInReview(),
   ]);
 
   return {
+    next: { waitingForApproval: statusCounts.REQUESTED, paymentsInReview },
     cards: {
       totalCustomers: users.customer ?? 0,
       totalOperators: users.operator ?? 0,

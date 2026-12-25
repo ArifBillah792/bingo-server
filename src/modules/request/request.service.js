@@ -6,6 +6,7 @@ import { HttpError } from "../../lib/http-error.js";
 import { checkMinimumFee } from "../../lib/payment-limits.js";
 import { Area } from "../area/area.model.js";
 import { Category } from "../category/category.model.js";
+import { findRequestIdsInReview } from "../payment/payment.review.js";
 import "../recycling/recycling.model.js"; // populate("recyclingRecords") needs this model
 import { User } from "../user/user.model.js";
 import { Request } from "./request.model.js";
@@ -87,11 +88,12 @@ async function create(user, { items, pickup }) {
   }
 }
 
-function list(owner, searchFields, query) {
+async function list(owner, searchFields, query) {
   const { search, status, paymentStatus = "all", operatorId, sort, page, limit } = query;
   const filter = { ...owner, ...searchIn(searchFields, search) };
   if (status !== "all") filter.status = status;
-  if (paymentStatus !== "all") filter.paymentStatus = paymentStatus;
+  if (paymentStatus === "REVIEW") filter._id = { $in: await findRequestIdsInReview() };
+  else if (paymentStatus !== "all") filter.paymentStatus = paymentStatus;
   if (operatorId) filter.operatorId = operatorId;
 
   return findPage(Request, {

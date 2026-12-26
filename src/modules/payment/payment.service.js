@@ -6,6 +6,7 @@ import { createSession, findValId, validatePayment } from "../../lib/sslcommerz.
 import { notify } from "../request/request.notify.js";
 import { requestService } from "../request/request.service.js";
 import { Transaction } from "./payment.model.js";
+import { isPaymentInReview } from "./payment.review.js";
 
 // As in request.service.js, "owner" limits a query: { customerId: user._id }
 
@@ -51,23 +52,30 @@ function getSessionValues(request, transaction) {
   };
 }
 
-function checkCanPay(request) {
+async function checkCanPay(request) {
   if (request.paymentStatus === "PAID") {
     throw new HttpError(409, "ALREADY_PAID", "This request is already paid. Reload the page.");
   }
   if (request.status !== "AWAITING_PAYMENT") {
     throw new HttpError(409, "INVALID_STATUS", "This request cannot be paid now. Reload the page.");
   }
+  if (await isPaymentInReview(request)) {
+    throw new HttpError(
+      409,
+      "PAYMENT_IN_REVIEW",
+      "We received a payment for this request and our team is checking it. Please do not pay again."
+    );
+  }
 }
 
 // Step 1: the customer clicked Pay Now. Returns the address of the gateway page.
 async function start(owner, requestId) {
-  checkCanPay(await requestService.getOne(owner, requestId));
+  await checkCanPay(await requestService.getOne(owner, requestId));
   await closeOldPayments(requestId);
 
-  // Read it again, because an old payment may have turned out to be successful
+  // Check it again, because an old payment may have turned out to be successful or in review
   const request = await requestService.getOne(owner, requestId);
-  checkCanPay(request);
+  await checkCanPay(request);
   checkMinimumFee(request.finalFee, "The final fee", "Please contact our team.");
   if (request.finalFee > MAX_PAYMENT) {
     throw new HttpError(400, "FEE_TOO_HIGH", "This fee is too high for one online payment. Please contact our team.");

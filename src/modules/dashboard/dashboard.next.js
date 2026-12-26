@@ -1,7 +1,6 @@
 import { getDhakaNow } from "../../lib/dhaka-time.js";
 import { PICKUP_SLOTS } from "../../lib/pickup-slots.js";
-import { Transaction } from "../payment/payment.model.js";
-import { findRequestIdsInReview } from "../payment/payment.review.js";
+import { findRequestIdsInReview, isPaymentInReview } from "../payment/payment.review.js";
 import { Request } from "../request/request.model.js";
 
 // The data of the "What to do next" card on each dashboard
@@ -29,11 +28,7 @@ export async function getCustomerNext(customerId) {
   const [next] = requests.sort((a, b) => priority(a) - priority(b));
   if (!next) return null;
 
-  // Money that an admin still has to check: do not ask the customer to pay again
-  const isPaymentInReview =
-    next.status === "AWAITING_PAYMENT" &&
-    Boolean(await Transaction.exists({ requestId: next._id, status: "REVIEW" }));
-  return { ...next, isPaymentInReview };
+  return { ...next, isPaymentInReview: await isPaymentInReview(next) };
 }
 
 // How many requests wait for one kind of work, and the one that waits longest

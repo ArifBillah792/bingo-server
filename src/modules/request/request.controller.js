@@ -1,3 +1,4 @@
+import { isPaymentInReview } from "../payment/payment.review.js";
 import { requestService } from "./request.service.js";
 
 // A customer reaches only their own requests
@@ -18,7 +19,11 @@ export const customerRequestController = {
   },
 
   async getOne(req, res) {
-    res.json({ data: await requestService.getOne(ownedBy(req), req.valid.params.id) });
+    const request = await requestService.getOne(ownedBy(req), req.valid.params.id);
+    // The page hides its Pay button while a payment is in review
+    res.json({
+      data: { ...request.toJSON(), isPaymentInReview: await isPaymentInReview(request) },
+    });
   },
 
   async cancel(req, res) {

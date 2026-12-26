@@ -61,16 +61,26 @@ export const auth = betterAuth({
   onAPIError: { errorURL: `${process.env.BETTER_AUTH_URL}/login` },
 
   hooks: {
-    // Extra checks for the sign-up form: name and phone must be filled in
+    // Extra checks for the sign-up form. The name has the same limits as in the profile.
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== "/sign-up/email") return;
 
-      if (!ctx.body?.name?.trim()) {
-        throw new APIError("BAD_REQUEST", { message: "Full name is required" });
+      const name = String(ctx.body?.name ?? "").trim();
+      if (name.length < 2 || name.length > 80) {
+        throw new APIError("BAD_REQUEST", {
+          message: "Full name must have 2 to 80 characters",
+        });
       }
       if (!ctx.body?.phone) {
         throw new APIError("BAD_REQUEST", {
           message: "Phone number is required",
+        });
+      }
+      // Our form has no photo. A photo is added later through PATCH /api/v1/me,
+      // which accepts only images from our own upload.
+      if (ctx.body.image) {
+        throw new APIError("BAD_REQUEST", {
+          message: "Add a photo in your profile after sign-up",
         });
       }
     }),
